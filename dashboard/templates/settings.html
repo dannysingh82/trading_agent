@@ -1,0 +1,170 @@
+{% extends "base.html" %}
+{% block title %}Settings — Trading Agent{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <h1>Settings</h1>
+  <span class="subtitle">API keys are saved to your local .env file — never sent anywhere</span>
+</div>
+
+<div class="settings-tip">
+  💡 <strong>Start here:</strong> You only need <strong>Alpaca</strong> and <strong>Anthropic</strong> keys to begin.
+  All other keys are optional and unlock additional features.
+</div>
+
+<form id="settings-form">
+{% for group in key_groups %}
+<div class="settings-group">
+  <div class="group-header">
+    <span class="group-icon">{{ group.icon }}</span>
+    <h2>{{ group.name }}</h2>
+    {% set test_service = group.name.lower().split()[0] %}
+    {% if test_service in ['core', 'alpaca'] %}
+    <button type="button" class="btn-test" onclick="testConnection('alpaca', this)">Test Alpaca</button>
+    <button type="button" class="btn-test" onclick="testConnection('anthropic', this)">Test Claude</button>
+    {% elif 'social' in group.name.lower() %}
+    <button type="button" class="btn-test" onclick="testConnection('reddit', this)">Test Reddit</button>
+    <button type="button" class="btn-test" onclick="testConnection('news', this)">Test NewsAPI</button>
+    <button type="button" class="btn-test" onclick="testConnection('fmp', this)">Test FMP</button>
+    {% elif 'notification' in group.name.lower() %}
+    <button type="button" class="btn-test" onclick="testConnection('telegram', this)">Test Telegram</button>
+    {% endif %}
+  </div>
+
+  <div class="key-grid">
+  {% for k in group.fields %}
+  <div class="key-row">
+    <label for="{{ k.key }}">
+      {{ k.label }}
+      {% if k.get('required') %}<span class="required-badge">required</span>{% endif %}
+      {% if k.get('link') %}
+      <a href="{{ k.link }}" target="_blank" class="help-link">↗ Get key</a>
+      {% endif %}
+    </label>
+    {% if k.get('is_select') %}
+    <select id="{{ k.key }}" name="{{ k.key }}" class="key-input">
+      {% for opt in k.options %}
+      <option value="{{ opt }}" {% if env.get(k.key, '') == opt %}selected{% endif %}>{{ opt }}</option>
+      {% endfor %}
+    </select>
+    {% elif k.get('is_text') or k.get('is_url') %}
+    <input type="text" id="{{ k.key }}" name="{{ k.key }}"
+           value="{{ env.get(k.key, '') }}"
+           placeholder="{{ k.get('placeholder', '') }}"
+           class="key-input">
+    {% else %}
+    <div class="key-input-row">
+      <input type="password" id="{{ k.key }}" name="{{ k.key }}"
+             value="{{ env.get(k.key, '') }}"
+             placeholder="{{ k.get('placeholder', 'Paste key here…') }}"
+             class="key-input"
+             autocomplete="off">
+      <button type="button" class="btn-show" onclick="toggleVisibility('{{ k.key }}')">👁</button>
+    </div>
+    {% endif %}
+    <div class="key-help">{{ k.help }}</div>
+  </div>
+  {% endfor %}
+  </div>
+</div>
+{% endfor %}
+
+<div class="form-actions">
+  <button type="button" class="btn-primary" onclick="saveSettings()">💾 Save All Keys</button>
+  <span id="save-status"></span>
+</div>
+</form>
+
+<div class="settings-group" style="margin-top: 2rem;">
+  <div class="group-header">
+    <span class="group-icon">🎛️</span>
+    <h2>Trading Mode</h2>
+  </div>
+  <div class="key-grid">
+    <div class="key-row">
+      <label for="APPROVAL_MODE">Approval Mode</label>
+      <select id="APPROVAL_MODE" name="APPROVAL_MODE" class="key-input">
+        <option value="true" {% if env.get('APPROVAL_MODE', 'true') == 'true' %}selected{% endif %}>
+          Manual Approval (ask before every trade)
+        </option>
+        <option value="false" {% if env.get('APPROVAL_MODE', 'true') == 'false' %}selected{% endif %}>
+          Auto Mode (execute automatically)
+        </option>
+      </select>
+      <div class="key-help">Start in Manual Approval mode until you trust the system.</div>
+    </div>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+function toggleVisibility(id) {
+  const input = document.getElementById(id);
+  input.type = input.type === 'password' ? 'text' : 'password';
+}
+
+function collectFormData() {
+  const data = {};
+  // Use a Set to avoid double-collecting elements that match multiple selectors
+  const seen = new Set();
+  document.querySelectorAll('input[name], select[name]').forEach(el => {
+    if (el.name && !seen.has(el.name)) {
+      seen.add(el.name);
+      data[el.name] = el.value;
+    }
+  });
+  return data;
+}
+
+function saveSettings() {
+  const data = collectFormData();
+  const btn = document.querySelector('.btn-primary');
+  btn.disabled = true;
+  btn.textContent = 'Saving…';
+
+  fetch('/api/settings/save', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(data),
+  })
+  .then(r => r.json())
+  .then(d => {
+    showToast(d.message, d.ok);
+    btn.disabled = false;
+    btn.textContent = '💾 Save All Keys';
+  })
+  .catch(err => {
+    showToast('Save failed: ' + err, false);
+    btn.disabled = false;
+    btn.textContent = '💾 Save All Keys';
+  });
+}
+
+function testConnection(service, btn) {
+  const orig = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = 'Testing…';
+
+  // Save first so test picks up any unsaved changes
+  fetch('/api/settings/save', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(collectFormData()),
+  })
+  .then(() => fetch('/api/settings/test/' + service, { method: 'POST' }))
+  .then(r => r.json())
+  .then(d => {
+    showToast((d.ok ? '✅ ' : '❌ ') + d.message, d.ok);
+    btn.disabled = false;
+    btn.textContent = orig;
+  })
+  .catch(err => {
+    showToast('❌ Error: ' + err, false);
+    btn.disabled = false;
+    btn.textContent = orig;
+  });
+}
+</script>
+{% endblock %}

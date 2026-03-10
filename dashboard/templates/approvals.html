@@ -1,0 +1,208 @@
+{% extends "base.html" %}
+{% block title %}Pending Approvals — Trading Agent{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <h1>Pending Trade Approvals</h1>
+  <p class="subtitle">Review and approve or reject trades queued by the agent.</p>
+</div>
+
+{% if not pending %}
+<div class="empty-state">
+  <span class="empty-icon">✅</span>
+  <p>No pending trades. The agent will notify you here when a trade needs your approval.</p>
+</div>
+{% else %}
+<div class="approvals-list">
+  {% for trade in pending %}
+  <div class="approval-card" id="card-{{ trade['id'] }}">
+    <div class="approval-header">
+      <span class="approval-ticker">${{ trade['ticker'] }}</span>
+      <span class="approval-conf">Confidence: {{ "%.0f"|format(trade['confidence']) }}/100</span>
+      <span class="approval-expiry">Expires: {{ trade['expires_at'][:16].replace('T', ' ') }} UTC</span>
+    </div>
+
+    <div class="approval-details">
+      <div class="detail-grid">
+        <div class="detail-item">
+          <span class="detail-label">Shares</span>
+          <span class="detail-value">{{ trade['quantity'] }}</span>
+        </div>
+        <div class="detail-item">
+          <span class="detail-label">Entry Price</span>
+          <span class="detail-value">${{ "%.2f"|format(trade['entry_price']) }}</span>
+        </div>
+        <div class="detail-item">
+          <span class="detail-label">Stop Loss</span>
+          <span class="detail-value loss">${{ "%.2f"|format(trade['stop_loss']) }}</span>
+        </div>
+        <div class="detail-item">
+          <span class="detail-label">Take Profit</span>
+          <span class="detail-value gain">${{ "%.2f"|format(trade['take_profit']) }}</span>
+        </div>
+        <div class="detail-item">
+          <span class="detail-label">Max Cost</span>
+          <span class="detail-value">${{ "%.2f"|format(trade['entry_price'] * trade['quantity']) }}</span>
+        </div>
+        <div class="detail-item">
+          <span class="detail-label">R:R Ratio</span>
+          {% set rr = (trade['take_profit'] - trade['entry_price']) / (trade['entry_price'] - trade['stop_loss']) if trade['entry_price'] > trade['stop_loss'] else 0 %}
+          <span class="detail-value">{{ "%.1f"|format(rr) }}:1</span>
+        </div>
+      </div>
+
+      {% if trade['reasoning'] %}
+      <div class="approval-reasoning">
+        <span class="detail-label">Reasoning</span>
+        <p>{{ trade['reasoning'] }}</p>
+      </div>
+      {% endif %}
+    </div>
+
+    <div class="approval-actions">
+      <button class="btn-approve" onclick="decideTrade({{ trade['id'] }}, 'approve', this)">
+        ✅ Approve &amp; Execute
+      </button>
+      <button class="btn-reject" onclick="decideTrade({{ trade['id'] }}, 'reject', this)">
+        ❌ Reject
+      </button>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+function decideTrade(id, action, btn) {
+  const label = action === 'approve' ? 'Approve & Execute' : 'Reject';
+  if (!confirm(`${label} this trade?`)) return;
+  btn.disabled = true;
+  btn.textContent = action === 'approve' ? 'Submitting…' : 'Rejecting…';
+
+  const url = action === 'approve' ? `/api/trade/approve/${id}` : `/api/trade/reject/${id}`;
+  fetch(url, { method: 'POST' })
+    .then(r => r.json())
+    .then(d => {
+      showToast(d.message, d.ok);
+      if (d.ok) {
+        const card = document.getElementById('card-' + id);
+        if (card) card.remove();
+        if (!document.querySelector('.approval-card')) {
+          location.reload();
+        }
+      } else {
+        btn.disabled = false;
+        btn.textContent = label;
+      }
+    })
+    .catch(e => {
+      showToast('Error: ' + e, false);
+      btn.disabled = false;
+    });
+}
+</script>
+
+<style>
+.approvals-list { display: flex; flex-direction: column; gap: 1.5rem; }
+
+.approval-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 1.5rem;
+}
+
+.approval-header {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 1rem;
+  flex-wrap: wrap;
+}
+
+.approval-ticker {
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.approval-conf {
+  background: rgba(99, 102, 241, 0.15);
+  color: var(--accent);
+  padding: 0.2rem 0.6rem;
+  border-radius: 8px;
+  font-size: 0.85rem;
+}
+
+.approval-expiry {
+  margin-left: auto;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+
+.detail-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.detail-item { display: flex; flex-direction: column; gap: 0.25rem; }
+.detail-label { font-size: 0.75rem; color: var(--text-muted); text-transform: uppercase; }
+.detail-value { font-size: 1rem; font-weight: 600; }
+.detail-value.gain { color: #22c55e; }
+.detail-value.loss { color: #ef4444; }
+
+.approval-reasoning {
+  margin-top: 0.75rem;
+  padding: 0.75rem;
+  background: rgba(255,255,255,0.03);
+  border-radius: 8px;
+  font-size: 0.88rem;
+  line-height: 1.5;
+}
+
+.approval-reasoning p { margin: 0.25rem 0 0; color: var(--text-muted); }
+
+.approval-actions {
+  display: flex;
+  gap: 1rem;
+  margin-top: 1.25rem;
+}
+
+.btn-approve {
+  background: #22c55e;
+  color: #fff;
+  border: none;
+  padding: 0.6rem 1.5rem;
+  border-radius: 8px;
+  cursor: pointer;
+  font-weight: 600;
+  transition: opacity 0.2s;
+}
+.btn-approve:hover { opacity: 0.85; }
+.btn-approve:disabled { opacity: 0.5; cursor: not-allowed; }
+
+.btn-reject {
+  background: transparent;
+  color: #ef4444;
+  border: 1px solid #ef4444;
+  padding: 0.6rem 1.5rem;
+  border-radius: 8px;
+  cursor: pointer;
+  font-weight: 600;
+  transition: background 0.2s;
+}
+.btn-reject:hover { background: rgba(239,68,68,0.1); }
+.btn-reject:disabled { opacity: 0.5; cursor: not-allowed; }
+
+.empty-state {
+  text-align: center;
+  padding: 4rem 2rem;
+  color: var(--text-muted);
+}
+.empty-icon { font-size: 3rem; display: block; margin-bottom: 1rem; }
+</style>
+{% endblock %}

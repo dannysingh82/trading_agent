@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}Trades — Trading Agent{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <h1>Trade History</h1>
+  <span class="subtitle">All paper trades placed by the agent</span>
+</div>
+
+{% if trades %}
+<table class="data-table">
+  <thead>
+    <tr>
+      <th>Ticker</th><th>Dir</th><th>Qty</th>
+      <th>Entry</th><th>Exit</th><th>Stop</th><th>Target</th>
+      <th>P&L</th><th>Exit Reason</th><th>Confidence</th><th>Entry Time</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for t in trades %}
+    <tr>
+      <td><strong>${{ t['ticker'] }}</strong></td>
+      <td class="{{ 'up' if t['direction'] == 'buy' else 'down' }}">
+        {{ t['direction'].upper() }}
+      </td>
+      <td>{{ t['quantity'] }}</td>
+      <td>${{ "%.2f"|format(t['entry_price']) }}</td>
+      <td>{% if t['exit_price'] %}${{ "%.2f"|format(t['exit_price']) }}{% else %}<span class="muted">Open</span>{% endif %}</td>
+      <td class="down">${{ "%.2f"|format(t['stop_loss']) }}</td>
+      <td class="up">${{ "%.2f"|format(t['take_profit']) }}</td>
+      {% if t['pnl'] is not none %}
+        {% set pnl = t['pnl'] %}
+        <td class="{{ 'up' if pnl >= 0 else 'down' }}">
+          {{ '+' if pnl >= 0 else '' }}${{ "%.2f"|format(pnl) }}
+        </td>
+      {% else %}
+        <td class="muted">—</td>
+      {% endif %}
+      <td class="muted">{{ t['exit_reason'] or '—' }}</td>
+      <td>{% if t['confidence'] %}{{ t['confidence']|int }}/100{% else %}—{% endif %}</td>
+      <td class="muted">{{ t['entry_time'][:16] }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<div class="empty-state">
+  <div class="empty-icon">💹</div>
+  <h2>No trades yet</h2>
+  <p>Trades will appear here once the agent starts executing. Make sure your API keys are set in <a href="/settings">Settings</a>.</p>
+</div>
+{% endif %}
+{% endblock %}

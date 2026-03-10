@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}Signals — Trading Agent{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <h1>Signal Log</h1>
+  <span class="subtitle">Raw signals detected from Discord and social sources</span>
+</div>
+
+{% if signals %}
+<table class="data-table">
+  <thead>
+    <tr>
+      <th>Ticker</th><th>Source</th><th>Score</th><th>Message</th><th>Status</th><th>Detected</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for s in signals %}
+    <tr>
+      <td><strong>${{ s['ticker'] }}</strong></td>
+      <td>
+        <span class="badge badge-{{ s['source'] }}">{{ s['source'] }}</span>
+      </td>
+      <td>{{ "%.2f"|format(s['score']) if s['score'] else '—' }}</td>
+      <td class="signal-text muted">{{ (s['raw_text'] or '')[:80] }}{% if (s['raw_text'] or '')|length > 80 %}…{% endif %}</td>
+      <td>
+        {% if s['processed'] %}
+          <span class="badge badge-done">analysed</span>
+        {% else %}
+          <span class="badge badge-pending">pending</span>
+        {% endif %}
+      </td>
+      <td class="muted">{{ s['detected_at'][:16] }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<div class="empty-state">
+  <div class="empty-icon">📡</div>
+  <h2>No signals yet</h2>
+  <p>Signals appear here as the Discord listener and social scanner detect ticker mentions.</p>
+</div>
+{% endif %}
+{% endblock %}

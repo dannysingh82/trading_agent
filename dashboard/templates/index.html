@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% block title %}Overview — Trading Agent{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <h1>Portfolio Overview</h1>
+  <span class="subtitle">Paper Trading · Updated live</span>
+</div>
+
+{% if snapshot %}
+<div class="stat-grid">
+  <div class="stat-card">
+    <div class="stat-label">Total Value</div>
+    <div class="stat-value">${{ "%.2f"|format(snapshot['total_value']) }}</div>
+    {% set pct = snapshot['total_pnl_pct'] or 0 %}
+    <div class="stat-sub {{ 'up' if pct >= 0 else 'down' }}">
+      {{ '+' if pct >= 0 else '' }}{{ "%.2f"|format(pct) }}% from start
+    </div>
+  </div>
+
+  <div class="stat-card">
+    <div class="stat-label">Cash Available</div>
+    <div class="stat-value">${{ "%.2f"|format(snapshot['cash']) }}</div>
+    <div class="stat-sub">{{ "%.0f"|format((snapshot['cash'] / snapshot['total_value']) * 100) }}% of portfolio</div>
+  </div>
+
+  <div class="stat-card">
+    <div class="stat-label">Today's P&L</div>
+    {% set dpnl = snapshot['daily_pnl'] or 0 %}
+    <div class="stat-value {{ 'up' if dpnl >= 0 else 'down' }}">
+      {{ '+' if dpnl >= 0 else '' }}${{ "%.2f"|format(dpnl) }}
+    </div>
+    <div class="stat-sub">{{ snapshot['num_positions'] }} open position(s)</div>
+  </div>
+
+  <div class="stat-card">
+    <div class="stat-label">Total P&L</div>
+    {% set tpnl = snapshot['total_pnl'] or 0 %}
+    <div class="stat-value {{ 'up' if tpnl >= 0 else 'down' }}">
+      {{ '+' if tpnl >= 0 else '' }}${{ "%.2f"|format(tpnl) }}
+    </div>
+    <div class="stat-sub">Since $2,000.00 start</div>
+  </div>
+</div>
+
+{% else %}
+<div class="empty-state">
+  <div class="empty-icon">📊</div>
+  <h2>No portfolio data yet</h2>
+  <p>Add your API keys in <a href="/settings">Settings</a>, then start the agent to initialise the portfolio.</p>
+</div>
+{% endif %}
+
+{% if positions %}
+<h2 class="section-title">Open Positions</h2>
+<table class="data-table">
+  <thead>
+    <tr>
+      <th>Ticker</th><th>Qty</th><th>Entry</th><th>Current</th>
+      <th>Stop</th><th>Target</th><th>Unrealised P&L</th><th>Opened</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for p in positions %}
+    <tr>
+      <td><strong>${{ p['ticker'] }}</strong></td>
+      <td>{{ p['quantity'] }}</td>
+      <td>${{ "%.2f"|format(p['entry_price']) }}</td>
+      <td>${{ "%.2f"|format(p['current_price'] or p['entry_price']) }}</td>
+      <td class="down">${{ "%.2f"|format(p['stop_loss']) }}</td>
+      <td class="up">${{ "%.2f"|format(p['take_profit']) }}</td>
+      {% set upnl = p['unrealised_pnl'] or 0 %}
+      <td class="{{ 'up' if upnl >= 0 else 'down' }}">
+        {{ '+' if upnl >= 0 else '' }}${{ "%.2f"|format(upnl) }}
+      </td>
+      <td class="muted">{{ p['opened_at'][:16] }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+{% endblock %}

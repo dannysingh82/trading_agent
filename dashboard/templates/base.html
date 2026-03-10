@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}Trading Agent{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <div class="layout">
+
+    <!-- Sidebar -->
+    <nav class="sidebar">
+      <div class="sidebar-header">
+        <span class="logo">📈 Trading Agent</span>
+      </div>
+
+      <ul class="nav-links">
+        <li><a href="/" class="{% if page == 'overview' %}active{% endif %}">
+          <span class="icon">🏠</span> Overview
+        </a></li>
+        <li><a href="/trades" class="{% if page == 'trades' %}active{% endif %}">
+          <span class="icon">💹</span> Trades
+        </a></li>
+        <li><a href="/signals" class="{% if page == 'signals' %}active{% endif %}">
+          <span class="icon">📡</span> Signals
+        </a></li>
+        <li><a href="/approvals" class="{% if page == 'approvals' %}active{% endif %}">
+          <span class="icon">⏳</span> Approvals
+        </a></li>
+        <li><a href="/settings" class="{% if page == 'settings' %}active{% endif %}">
+          <span class="icon">⚙️</span> Settings
+        </a></li>
+      </ul>
+
+      {% if halt_active %}
+      <div class="halt-badge">🚨 HALTED</div>
+      <button class="btn-resume" onclick="toggleHalt(false)">Resume Trading</button>
+      {% else %}
+      <button class="btn-halt" onclick="toggleHalt(true)">⏹ Emergency Stop</button>
+      {% endif %}
+
+      <div class="sidebar-footer">
+        <span>Paper Trading Mode</span>
+      </div>
+    </nav>
+
+    <!-- Main content -->
+    <main class="main">
+      <div id="toast" class="toast hidden"></div>
+      {% block content %}{% endblock %}
+    </main>
+
+  </div>
+
+  <script>
+    function showToast(msg, ok) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.className = 'toast ' + (ok ? 'toast-ok' : 'toast-err');
+      setTimeout(() => t.className = 'toast hidden', 4000);
+    }
+
+    function toggleHalt(halt) {
+      if (halt && !confirm('Stop all trading now? (Creates HALT.txt)')) return;
+      fetch('/api/halt', { method: halt ? 'POST' : 'DELETE' })
+        .then(r => r.json())
+        .then(d => { showToast(d.message, d.ok); setTimeout(() => location.reload(), 1200); });
+    }
+  </script>
+
+  {% block scripts %}{% endblock %}
+</body>
+</html>

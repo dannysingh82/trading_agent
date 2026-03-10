@@ -1,0 +1,7 @@
+.env
+*.db
+__pycache__/
+*.pyc
+*.pyo
+.claude/
+backtest_results.json
